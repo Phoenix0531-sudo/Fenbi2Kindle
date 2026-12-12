@@ -39,8 +39,8 @@ class FullRound(unittest.TestCase):
         self.screen.card_closed.return_value = False
         self.screen.active.side_effect = lambda f, n: self.at
         self.inputs.cell.side_effect = lambda n: setattr(self, "at", n)
-        self.vision.question.side_effect = lambda f, expected: dict(
-            self.items[self.at - 1], selected=self.actual.get(self.at)
+        self.vision.verify_question.side_effect = lambda f, check: check(
+            dict(self.items[self.at - 1], selected=self.actual.get(self.at))
         )
         self.inputs.key.side_effect = lambda key: (
             self.actual.update({self.at: key}) if key in ("A", "B", "C", "D") else None

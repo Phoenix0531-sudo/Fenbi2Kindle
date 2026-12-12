@@ -3,7 +3,7 @@ import io
 import json
 from urllib.request import Request, urlopen
 
-from domain.models import LETTERS, validate_question
+from domain.models import LETTERS, QuestionMismatch, validate_question
 
 QUESTION = '{"stem":"完整题干","options":{"A":"全文","B":"全文","C":"全文","D":"全文"},"selected":null}'
 
@@ -45,6 +45,7 @@ class Vision:
             {"type": "image_url", "image_url": {"url": url}},
         ]
         models = self.config["models"]
+        last_error = None
         for model in (models[0], models[1], models[1]):
             payload = {
                 "model": model,
@@ -67,9 +68,12 @@ class Vision:
                 value = validate(json.loads(text))
                 self.failed_image = None
                 return value
-            except (OSError, ValueError, KeyError, IndexError, TypeError):
-                continue
+            except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+                if isinstance(exc, QuestionMismatch):
+                    last_error = exc
         self.failed_image = data
+        if last_error:
+            raise last_error
         raise ValueError("识别异常，请直接看图")
 
     def navigation(self, frame):
@@ -129,6 +133,15 @@ class Vision:
             + QUESTION
             + "。找不到完整匹配题返回 {}。selected为实际蓝色已选选项标签，没选填null。不要把题号和题型抄进题干，不要把选项标签抄进选项文字。",
             validate_question,
+        )
+
+    def verify_question(self, frame, check):
+        return self.ask(
+            frame,
+            "只抄录截图中唯一的完整题。忽略题号和题型标签。返回 "
+            + QUESTION
+            + "。selected 为实际蓝色选项标签，无已选填null。按屏幕逐字抄录，包括选项末尾标点；不要自行改写或补字。",
+            check,
         )
 
     def report(self, frame, total):

@@ -3,14 +3,20 @@ import re
 LETTERS = tuple("ABCD")
 
 
+class QuestionMismatch(ValueError):
+    pass
+
+
 def fingerprint(stem):
     return re.sub(r'[\s（()）。、；：，‘’“”《》"\']+', "", stem)[:40]
 
 
 def fingerprint_option(text):
     # Preserve mathematical symbols, numbers and word order; OCR varies in quote width.
-    return re.sub(r"\s+", "", text).translate(
-        str.maketrans({c: '"' for c in "‘’“”\"'"})
+    return (
+        re.sub(r"\s+", "", text)
+        .translate(str.maketrans({c: '"' for c in "‘’“”\"'"}))
+        .rstrip("。．.")
     )
 
 

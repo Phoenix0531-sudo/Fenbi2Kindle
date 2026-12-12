@@ -183,6 +183,15 @@ class Window:
                 return (left, y, right, min(bottom, y + self.layout["heading_height"]))
         return tuple(self.layout["heading"])
 
+    def question_region(self, frame):
+        left, _, right, bottom = self.layout["question_view"]
+        probe, top, _, _ = self.heading_region(frame)
+        for y in range(top + self.layout["heading_height"], bottom):
+            if frame.getpixel((probe, y)) == (248, 249, 253):
+                bottom = y
+                break
+        return frame.crop((left, top, right, bottom))
+
     def focus_point(self, frame):
         x, _ = self.layout["focus"]
         _, top, _, _ = self.heading_region(frame)

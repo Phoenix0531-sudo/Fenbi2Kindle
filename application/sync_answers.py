@@ -1,4 +1,10 @@
-from domain.models import LETTERS, fingerprint, fingerprint_option, validate_question
+from domain.models import (
+    LETTERS,
+    QuestionMismatch,
+    fingerprint,
+    fingerprint_option,
+    validate_question,
+)
 
 
 def goto(self, number, total):
@@ -15,14 +21,23 @@ def goto(self, number, total):
 
 
 def read_choice(self, frame, question):
-    observed = validate_question(self.vision.question(frame, question["stem"]))
-    if fingerprint(observed["stem"]) != fingerprint(question["stem"]) or any(
-        fingerprint_option(observed["options"][k])
-        != fingerprint_option(question["options"][k])
-        for k in LETTERS
-    ):
-        raise ValueError(f"第 {question['number']} 题内容不符，已停止同步")
-    return observed["selected"]
+    def check(raw):
+        observed = validate_question(raw)
+        different = [
+            k
+            for k in LETTERS
+            if fingerprint_option(observed["options"][k])
+            != fingerprint_option(question["options"][k])
+        ]
+        if fingerprint(observed["stem"]) != fingerprint(question["stem"]):
+            different.insert(0, "题干")
+        if different:
+            raise QuestionMismatch(
+                f"第 {question['number']} 题内容不符（{'、'.join(different)}），已停止同步"
+            )
+        return observed["selected"]
+
+    return self.vision.verify_question(self.screen.question_region(frame), check)
 
 
 def sync(self, s):
