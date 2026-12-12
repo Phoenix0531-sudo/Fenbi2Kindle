@@ -61,10 +61,20 @@ class Review:
             s = self.app.transition(s, "ANALYZING")
         if s.get("analysis_done"):
             return s
+        analyses = dict(s["analyses"])
+        for raw in self.screen.report_analyses(s["questions"]):
+            key = str(raw["number"])
+            right = s["result"]["distribution"][raw["number"] - 1] == "right"
+            if (raw["correct"] == s["answers"][key]) == right:
+                analyses[key] = structure_analysis(raw)
+        done = sum(a["complete"] for a in analyses.values()) == s["total"]
+        s = dict(s, analyses=analyses, analysis_done=done)
+        self.store.save(s)
+        if done:
+            return s
         self.inputs.key("HOME")
         self.inputs.wait(1)
         frame = self.screen.capture()
-        analyses = dict(s["analyses"])
         context = 0
         for _ in range(s["total"] * 12 + 12):
             view = self.vision.analyse_view(frame, s["questions"], context)

@@ -215,10 +215,10 @@ class Window:
             raise ValueError("未定位到四个选项圆标，已停止同步")
         return ((left + right) // 2, centers["ABCD".index(choice)])
 
-    def focus_point(self, frame):
-        x, _ = self.layout["focus"]
-        _, top, _, _ = self.heading_region(frame)
-        return (x, top + self.layout["heading_offset"])
+    def report_analyses(self, questions):
+        from adapters.screen.report_accessibility import read_report
+
+        return read_report(self, questions)
 
     def position(self, frame):
         # Compare only stable content, excluding timer, pointer and answer card.

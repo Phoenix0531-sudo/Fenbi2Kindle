@@ -14,15 +14,19 @@ def parse_submission(value):
 
 def structure_analysis(raw):
     point, options, conclusion = [], {}, []
-    current = point
+    current = [point]
     for p in raw["paragraphs"]:
         p = p.strip()
         if not p:
             continue
-        m = re.match(r"^([ABCD])\s*(?:项|选项|[、.．：:])", p)
-        if m:
-            current = options.setdefault(m[1], [])
-        elif p.startswith(
+        labels = re.match(r"^([A-D①-⑳]+)\s*(?:项|选项|[、.．：:]|正确|错误)", p)
+        if labels:
+            combined = re.match(
+                r"^(?:[A-D①-⑳]+(?:项|选项)?(?:正确|错误)[，、,]\s*)+", p
+            )
+            keys = re.findall(r"[A-D①-⑳]", combined[0] if combined else labels[1])
+            current = [options.setdefault(k, []) for k in dict.fromkeys(keys)]
+        elif "正确答案为" in p or p.startswith(
             (
                 "故正确答案",
                 "故本题",
@@ -32,8 +36,9 @@ def structure_analysis(raw):
                 "所以正确答案",
             )
         ):
-            current = conclusion
-        current.append(p)
+            current = [conclusion]
+        for bucket in current:
+            bucket.append(p)
     return {
         "number": raw["number"],
         "correct": raw["correct"],
@@ -44,6 +49,9 @@ def structure_analysis(raw):
         "accuracy": raw.get("accuracy", ""),
         "paragraphs": raw["paragraphs"],
         "complete": bool(
-            raw["correct"] and point and conclusion and set(options) == set(LETTERS)
+            raw["correct"]
+            and point
+            and conclusion
+            and (set(options) >= set(LETTERS) or set(options) >= set("①②③④"))
         ),
     }
