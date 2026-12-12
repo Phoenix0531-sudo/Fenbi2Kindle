@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import time
 import tomllib
 from datetime import datetime
@@ -11,7 +12,7 @@ from uuid import uuid4
 
 from adapters.input.sendinput import Inputs
 from adapters.render.kindle_es5 import KindlePage
-from adapters.screen.printwindow import Window
+from adapters.screen.printwindow import Window, find
 from adapters.store.sqlite import SQLite
 from adapters.vision.multimodal import Vision
 from application.load_analysis import Review
@@ -80,6 +81,19 @@ def main():
     def worker(mode):
         start, error = time.monotonic(), None
         try:
+            if mode == "select" and not find(None, window.layout["title"]):
+                executable = Path(
+                    cfg.get("client", {}).get(
+                        "executable",
+                        r"E:\0_Softwares\FenBi\fenbi-student\fenbi-student.exe",
+                    )
+                )
+                if executable.is_file():
+                    subprocess.Popen([str(executable)], cwd=executable.parent)
+                    for _ in range(40):
+                        if find(None, window.layout["title"]):
+                            break
+                        time.sleep(0.5)
             window.ready(True)
             if mode == "select":
                 app.select(datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid4().hex[:8])
@@ -150,7 +164,7 @@ def main():
                         and not job["running"]
                         and s.get("state") in ("SUBMITTED", "ANALYZING")
                     ) and p.get("id") == s.get("id"):
-                        store.save({"state": "IDLE", "seq": 0})
+                        store.save({"state": "IDLE", "seq": 0, "after_report": True})
                         s = store.load()
                     if not s.get("id") or s["state"] in (
                         "IDLE",

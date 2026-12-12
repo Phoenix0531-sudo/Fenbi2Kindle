@@ -22,7 +22,8 @@ def structure_analysis(raw):
         labels = re.match(r"^([A-D①-⑳]+)\s*(?:项|选项|[、.．：:]|正确|错误)", p)
         if labels:
             combined = re.match(
-                r"^(?:[A-D①-⑳]+(?:项|选项)?(?:正确|错误)[，、,]\s*)+", p
+                r"^(?:[A-D①-⑳]+(?:[、和][A-D])*[一二三四]?(?:项|选项)?(?:正确|错误)[，、,]\s*)+",
+                p,
             )
             keys = re.findall(r"[A-D①-⑳]", combined[0] if combined else labels[1])
             current = [options.setdefault(k, []) for k in dict.fromkeys(keys)]
@@ -50,7 +51,7 @@ def structure_analysis(raw):
         "paragraphs": raw["paragraphs"],
         "complete": bool(
             raw["correct"]
-            and point
+            and (point or raw.get("official_full"))
             and conclusion
             and (set(options) >= set(LETTERS) or set(options) >= set("①②③④"))
         ),

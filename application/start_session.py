@@ -52,6 +52,7 @@ class Practice:
                     "module": "政治理论",
                     "answers": {},
                     "synced_upto": 0,
+                    "after_report": s.get("after_report", False),
                 },
                 "SELECTING",
             )
@@ -60,7 +61,15 @@ class Practice:
                 nav = self.vision.navigation(self.screen.capture())
                 if nav["page"] == "practice":
                     break
-                if nav["page"] not in ("module", "all", "resume"):
+                if nav["page"] == "report" or (
+                    s.get("after_report") and nav["page"] == "other"
+                ):
+                    self.inputs.click("back")
+                    self.inputs.wait(1)
+                    s = dict(s, after_report=False)
+                    self.store.save(s)
+                    continue
+                if nav["page"] not in ("module", "all", "marxism", "resume"):
                     raise ValueError("请在粉笔打开政治理论专项练习列表")
                 self.inputs.click(nav["page"])
                 self.inputs.wait(1)
@@ -76,7 +85,7 @@ class Practice:
                 != 1
             ):
                 raise ValueError("无法确认顶部为第一题")
-            items = self.collect(frame, total)
+            items = self.screen.practice_questions(total) or self.collect(frame, total)
             s = self.transition(s, "PRACTICE_READY", total=total, questions=items)
         if s["state"] == "PRACTICE_READY":
             s = self.transition(s, "ANSWERING")

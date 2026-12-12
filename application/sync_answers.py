@@ -56,12 +56,26 @@ def sync(self, s):
     if nav["page"] == "confirm":
         self.inputs.key("ESC")
         self.inputs.wait(0.6)
+    official = self.screen.practice_questions(total)
+    matching = len(official) == total and all(
+        a["number"] == b["number"]
+        and fingerprint_option(a["stem"]) == fingerprint_option(b["stem"])
+        and all(
+            fingerprint_option(a["options"][k]) == fingerprint_option(b["options"][k])
+            for k in LETTERS
+        )
+        for a, b in zip(official, s["questions"])
+    )
     for q in s["questions"][s["synced_upto"] :]:
         n = q["number"]
         choice = s["answers"][str(n)]
         for attempt in range(4):
             frame = self.goto(n, total)
-            actual = self.read_choice(frame, q)
+            actual = (
+                self.screen.selected_option(frame)
+                if matching
+                else self.read_choice(frame, q)
+            )
             if actual == choice:
                 s = dict(s, synced_upto=n)
                 self.store.save(s)

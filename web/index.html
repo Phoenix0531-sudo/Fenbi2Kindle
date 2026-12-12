@@ -550,13 +550,23 @@
             read(s.analysis_ready[0]);
           });
         }
+        var mistakes = [];
+        for (i = 0; i < r.total; i++) {
+          if (r.distribution[i] === "wrong" && s.analysis_ready.indexOf(i + 1) !== -1) { mistakes.push(i + 1); }
+        }
+        if (mistakes.length) {
+          button("actions", "看错题 " + mistakes.length, function () {
+            analPage = 0;
+            read(mistakes[0], mistakes);
+          });
+        }
         if (!s.running) {
           button("actions", "新一轮", function () {
             start(true);
           });
         }
       }
-      function read(n) {
+      function read(n, reviewSet) {
         clearTimeout(timer);
         request(
           "/analysis?id=" + encodeURIComponent(s.id) + "&q=" + n,
@@ -613,20 +623,21 @@
               text("progress", analPage + 1 + " / " + pages.length);
             }
             function turn(step) {
+              var neighbor = reviewSet ? reviewSet[reviewSet.indexOf(n) + step] : n + step;
               if (busy || Date.now() - lastTurn < 300 ||
-                  (step < 0 && n === 1 && analPage === 0) ||
-                  (step > 0 && n === s.total && analPage + 1 === pages.length)) { return; }
+                  ((!neighbor || neighbor < 1 || neighbor > s.total) &&
+                  ((step < 0 && analPage === 0) || (step > 0 && analPage + 1 === pages.length)))) { return; }
               lastTurn = Date.now();
               analPage += step;
               if (analPage < 0 || analPage >= pages.length) {
                 analPage = step < 0 ? -1 : 0;
-                read(n + step);
+                read(neighbor, reviewSet);
               } else { paint(); }
             }
             function explanation() {
               lastTurn = 0;
               clear();
-              text("title", "第 " + n + " 题　文字解析");
+              text("title", "第 " + n + " 题　" + (reviewSet ? "错题解析" : "文字解析"));
               text("report", meta);
               button("actions", "返回列表", results);
               button("actions", "看原题", original);

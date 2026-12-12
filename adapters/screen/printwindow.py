@@ -239,6 +239,22 @@ class Window:
         ]
         return selected == [choice]
 
+    def practice_questions(self, total):
+        from adapters.screen.report_accessibility import read_practice
+
+        return read_practice(self, total)
+
+    def selected_option(self, frame):
+        left, right = self.layout["option_edges"]
+        selected = [
+            c
+            for c, y in zip("ABCD", self.option_centers(frame))
+            if frame.getpixel((left, y)) == frame.getpixel((right, y)) == (71, 117, 254)
+        ]
+        if len(selected) > 1:
+            raise ValueError("当前题出现多个选中标记")
+        return selected[0] if selected else None
+
     def report_analyses(self, questions):
         from adapters.screen.report_accessibility import read_report
 
@@ -254,8 +270,8 @@ class Window:
         states = []
         palette = {
             "active": (75, 123, 245),
-            "right": (45, 181, 112),
-            "wrong": (241, 91, 91),
+            "right": (43, 200, 160),
+            "wrong": (255, 90, 90),
         }
         for n in range(total):
             cx = x + n * step

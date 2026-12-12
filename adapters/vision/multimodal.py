@@ -98,8 +98,8 @@ class Vision:
         panel = frame.crop(self.layout["module_panel"])
         return self.ask(
             panel,
-            '这是专项练习列表局部图。若首行是政治理论且下一行明确显示全部及去练习则返回 {"page":"all"}，若首行是政治理论且折叠返回 {"page":"module"}，否则返回 {"page":"other"}。',
-            object_with("page", ("module", "all", "other")),
+            '这是专项练习列表局部图。若政治理论已展开，优先查看全部行：右侧为去练习返回 {"page":"all"}；右侧为继续上次且下一行马克思主义右侧为去练习，返回 {"page":"marxism"}。若政治理论折叠返回 {"page":"module"}，其余返回 {"page":"other"}。',
+            object_with("page", ("module", "all", "marxism", "other")),
         )
 
     def visible_number(self, frame, region):

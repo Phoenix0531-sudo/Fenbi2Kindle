@@ -38,6 +38,7 @@ class FullRound(unittest.TestCase):
         self.vision.visible_number.side_effect = lambda f, region: self.at
         self.screen.card_closed.return_value = False
         self.screen.report_analyses.return_value = []
+        self.screen.practice_questions.return_value = []
         self.screen.active.side_effect = lambda f, n: self.at
         self.inputs.cell.side_effect = lambda n: setattr(self, "at", n)
         self.vision.verify_question.side_effect = lambda f, check: check(
