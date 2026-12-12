@@ -1,0 +1,7 @@
+.pi/
+.venv/
+__pycache__/
+*.py[cod]
+data/
+config.toml
+.env

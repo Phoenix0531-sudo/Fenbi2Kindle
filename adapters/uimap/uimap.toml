@@ -1,0 +1,11 @@
+title = "粉笔课堂"
+rect = [-8,-8,1928,1048]
+cell = [173,996]
+step = 56
+radius = 17
+focus = [510,174]
+card_toggle = [292,1029]
+card_probe = [300,1029]
+module = [475,788]
+all = [1054,851]
+module_panel = [379,704,1152,1040]
