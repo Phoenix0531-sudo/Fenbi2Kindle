@@ -102,6 +102,52 @@ class FullRound(unittest.TestCase):
             sum(c.args == ("B",) for c in self.inputs.key.call_args_list), 5
         )
 
+    def test_sync_resumes_after_process_restarts(self):
+        s = self.answer()
+        deliver = self.inputs.key.side_effect
+
+        def stop_after_delivery(key):
+            deliver(key)
+            if self.at == 3 and key == "B":
+                raise OSError("interrupted after key delivery")
+
+        self.inputs.key.side_effect = stop_after_delivery
+        with self.assertRaisesRegex(OSError, "interrupted"):
+            self.app.sync(s)
+        self.assertEqual(self.store.load()["synced_upto"], 2)
+        self.assertEqual(self.actual, {1: "B", 2: "B", 3: "B"})
+        self.inputs.key.side_effect = deliver
+        self.inputs.key.reset_mock()
+        reopened = SQLite(self.store.path)
+        app = Practice(self.screen, self.inputs, self.vision, reopened)
+        self.assertEqual(app.sync(reopened.load())["synced_upto"], self.total)
+        self.assertEqual(self.inputs.key.call_count, 3)
+        self.assertEqual(len(self.actual), self.total)
+
+    def test_report_retry_does_not_confirm_again(self):
+        s = self.app.sync(self.answer())
+        stats = {
+            "total": self.total,
+            "answered": self.total,
+            "correct": self.total,
+            "elapsed": "10分",
+        }
+        self.vision.report.side_effect = [ValueError("recognition failed"), stats]
+        self.screen.cards.return_value = ["right"] * self.total
+        with self.assertRaisesRegex(ValueError, "recognition failed"):
+            self.review.submit(s)
+        checkpoint = self.store.load()
+        self.assertTrue(checkpoint["confirm_pending"])
+        repeated = self.app.prepare_submit(
+            "test", checkpoint["seq"], checkpoint["answers"]
+        )
+        self.assertEqual(
+            self.review.submit(self.app.sync(repeated))["state"], "SUBMITTED"
+        )
+        self.assertEqual(
+            self.inputs.click.call_args_list.count(unittest.mock.call("confirm")), 1
+        )
+
     def test_wrong_highlight_aborts(self):
         s = self.answer()
         self.screen.active.side_effect = lambda f, n: None

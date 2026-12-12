@@ -139,7 +139,9 @@
         pending = [],
         analPage = 0,
         fullReads = 0,
-        timer = null;
+        timer = null,
+        retryRequest = null,
+        requestError = "";
       function el(id) {
         return document.getElementById(id);
       }
@@ -186,23 +188,35 @@
         }
         el("shot").hidden = true;
       }
+      function showRetry() {
+        if (!retryRequest) {
+          return;
+        }
+        text("status", requestError);
+        if (!el("retry")) {
+          button("actions", "重试", function () {
+            if (!busy && retryRequest) {
+              retryRequest();
+            }
+          }).id = "retry";
+        }
+      }
       function request(path, done, again) {
-        var x = new XMLHttpRequest();
+        var x = new XMLHttpRequest(), retryButton = el("retry");
+        retryRequest = null;
+        if (retryButton) {
+          retryButton.parentNode.removeChild(retryButton);
+          text("status", "");
+        }
         busy = true;
         x.open("GET", path, true);
         x.timeout = 12000;
         x.setRequestHeader("X-Fenbi-Request", "1");
         function fail(message) {
           busy = false;
-          text("status", message);
-          if (!el("retry")) {
-            button("actions", "重试", function () {
-              if (!busy) {
-                this.parentNode.removeChild(this);
-                (again || load)();
-              }
-            }).id = "retry";
-          }
+          requestError = message;
+          retryRequest = again || load;
+          showRetry();
         }
         x.onload = function () {
           var v;
@@ -395,6 +409,7 @@
           count === s.total ? "chosen" : "",
           count !== s.total
         );
+        showRetry();
       }
       function chosen(n) {
         var i;
