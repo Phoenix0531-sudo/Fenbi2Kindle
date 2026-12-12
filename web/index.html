@@ -348,18 +348,12 @@
         }
         drawQuestion();
       }
-      function drawQuestion() {
-        clear();
-        var item = s.questions[q - 1],
-          ls = "ABCD",
+      function showQuestion(item, choice, reviewing) {
+        var ls = "ABCD",
           max = 0,
           i,
           b,
-          sizes = [44, 41, 38, 35, 32, 29, 26],
-          choice = chosen(q),
-          count = answered();
-        text("title", "政治理论　" + q + " / " + s.total);
-        text("progress", "已答 " + count + " / " + s.total);
+          sizes = [44, 41, 38, 35, 32, 29, 26];
         text("stem", item.stem);
         for (i = 0; i < 4; i++) {
           max = Math.max(max, item.options[ls.charAt(i)].length);
@@ -368,10 +362,11 @@
           b = button(
             "opts",
             ls.charAt(i) + "　" + item.options[ls.charAt(i)],
-            function () {
+            reviewing ? null : function () {
               choose(this.value);
             },
-            ls.charAt(i) === choice ? "chosen" : ""
+            ls.charAt(i) === choice ? "chosen" : "",
+            reviewing
           );
           b.value = ls.charAt(i);
           b.style.width = max <= 4 ? "24.2%" : max <= 15 ? "48.9%" : "100%";
@@ -385,6 +380,13 @@
             break;
           }
         }
+      }
+      function drawQuestion() {
+        clear();
+        var count = answered();
+        text("title", "政治理论　" + q + " / " + s.total);
+        text("progress", "已答 " + count + " / " + s.total);
+        showQuestion(s.questions[q - 1], chosen(q), false);
         button(
           "actions",
           "◀ 上一题",
@@ -604,16 +606,16 @@
             if (chunk) {
               pages.push(chunk);
             }
-            var back, forward, lastTurn = 0;
+            var lastTurn = 0;
             if (analPage < 0) { analPage = pages.length - 1; }
             function paint() {
               text("reading", pages[analPage] || "");
               text("progress", analPage + 1 + " / " + pages.length);
-              back.disabled = n === 1 && analPage === 0;
-              forward.disabled = n === s.total && analPage + 1 === pages.length;
             }
             function turn(step) {
-              if (busy || Date.now() - lastTurn < 300 || (step < 0 ? back : forward).disabled) { return; }
+              if (busy || Date.now() - lastTurn < 300 ||
+                  (step < 0 && n === 1 && analPage === 0) ||
+                  (step > 0 && n === s.total && analPage + 1 === pages.length)) { return; }
               lastTurn = Date.now();
               analPage += step;
               if (analPage < 0 || analPage >= pages.length) {
@@ -621,13 +623,28 @@
                 read(n + step);
               } else { paint(); }
             }
-            back = button("actions", "◀", function () { turn(-1); });
-            forward = button("actions", "▶", function () { turn(1); });
-            el("main").onclick = function (event) {
-              var rect = this.getBoundingClientRect();
-              turn(event.clientX < (rect.left + rect.right) / 2 ? -1 : 1);
-            };
-            paint();
+            function explanation() {
+              lastTurn = 0;
+              clear();
+              text("title", "第 " + n + " 题　文字解析");
+              text("report", meta);
+              button("actions", "返回列表", results);
+              button("actions", "看原题", original);
+              el("main").onclick = function (event) {
+                var rect = this.getBoundingClientRect();
+                turn(event.clientX < (rect.left + rect.right) / 2 ? -1 : 1);
+              };
+              paint();
+            }
+            function original() {
+              clear();
+              text("title", "第 " + n + " 题　原题");
+              text("progress", "你的答案 " + s.answers[n] + "　正确答案 " + a.correct);
+              showQuestion(s.questions[n - 1], s.answers[n], true);
+              button("actions", "返回列表", results);
+              button("actions", "回解析", explanation);
+            }
+            explanation();
           },
           function () {
             read(n);
