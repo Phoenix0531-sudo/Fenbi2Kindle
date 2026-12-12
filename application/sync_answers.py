@@ -1,0 +1,71 @@
+from domain.models import LETTERS, fingerprint, fingerprint_option, validate_question
+
+
+def goto(self, number, total):
+    self.card_frame()
+    for _ in range(3):
+        self.inputs.cell(number)
+        self.inputs.wait(0.8)
+        frame = self.screen.capture()
+        active = self.screen.active(frame, total)
+        printed = self.vision.visible_number(frame, self.screen.heading_region(frame))
+        if printed == number or (printed is None and active == number):
+            return frame
+    raise ValueError(f"第 {number} 题跳转失败")
+
+
+def read_choice(self, frame, question):
+    observed = validate_question(self.vision.question(frame, question["stem"]))
+    if fingerprint(observed["stem"]) != fingerprint(question["stem"]) or any(
+        fingerprint_option(observed["options"][k])
+        != fingerprint_option(question["options"][k])
+        for k in LETTERS
+    ):
+        raise ValueError(f"第 {question['number']} 题内容不符，已停止同步")
+    return observed["selected"]
+
+
+def sync(self, s):
+    total = s["total"]
+    if s.get("confirm_pending"):
+        return s
+    resumed_report = s["synced_upto"] == total
+    nav = self.vision.navigation(self.screen.capture())
+    if resumed_report and nav["page"] == "report":
+        return s
+    if nav["page"] == "resume":
+        self.inputs.click("resume")
+        self.inputs.wait(0.8)
+    elif nav["page"] not in ("practice", "confirm"):
+        raise ValueError("请切回本轮粉笔练习")
+    if nav["page"] == "confirm":
+        self.inputs.key("ESC")
+        self.inputs.wait(0.6)
+    for q in s["questions"][s["synced_upto"] :]:
+        n = q["number"]
+        choice = s["answers"][str(n)]
+        for attempt in range(4):
+            frame = self.goto(n, total)
+            if self.read_choice(frame, q) == choice:
+                s = dict(s, synced_upto=n)
+                self.store.save(s)
+                break
+            if attempt == 3:
+                raise ValueError(f"第 {n} 题答案回读失败")
+            self.inputs.click(self.screen.focus_point(frame))
+            self.inputs.key(choice)
+            self.inputs.wait(0.6)
+    nav = self.vision.navigation(self.screen.capture())
+    if nav.get("answered") != total:
+        differences = [
+            q["number"]
+            for q in s["questions"]
+            if self.read_choice(self.goto(q["number"], total), q)
+            != s["answers"][str(q["number"])]
+        ]
+        if differences:
+            s = dict(s, synced_upto=min(differences) - 1)
+            self.store.save(s)
+            raise ValueError("答题卡仍有差异，请重试同步")
+        raise ValueError("答题卡尚未确认全部作答，请重试")
+    return s

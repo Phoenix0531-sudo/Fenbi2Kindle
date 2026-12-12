@@ -1,0 +1,6 @@
+from typing import Protocol
+
+
+class StateStore(Protocol):
+    def load(self) -> dict: ...
+    def save(self, session: dict): ...

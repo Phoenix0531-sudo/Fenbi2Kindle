@@ -1,54 +1,136 @@
 import tempfile
-from pathlib import Path
 import unittest
+from pathlib import Path
 from unittest.mock import Mock
 
 from adapters.store.sqlite import SQLite
+from application.load_analysis import Review
 from application.start_session import Practice
-from domain.models import fingerprint
+from domain.rules import parse_submission
 
 
-class FirstQuestion(unittest.TestCase):
+class FullRound(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.store = SQLite(Path(temp.name)/'test.db')
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.store = SQLite(Path(self.tmp.name) / "test.db")
         self.screen, self.inputs, self.vision = Mock(), Mock(), Mock()
-        self.app = Practice(self.screen,self.inputs,self.vision,self.store)
-        self.question = dict(stem='本题为模拟测试题干以验证识别结果与客户端题目一致。',
-                             options=dict(A='甲',B='乙',C='丙',D='丁'),selected=None)
-        self.vision.navigation.return_value = dict(page='practice',total=9)
-        self.vision.question.return_value = self.question
-        self.screen.first_active.return_value = True
+        self.app = Practice(self.screen, self.inputs, self.vision, self.store)
+        self.review = Review(self.app)
+        self.total = 6
+        self.items = [
+            {
+                "stem": f"第{i}道模拟测试题干以验证识别结果与客户端题目完全一致。",
+                "options": {"A": "甲", "B": "乙", "C": "丙", "D": "丁"},
+            }
+            for i in range(1, self.total + 1)
+        ]
+        self.actual = {}
+        self.at = 1
+        self.page = "practice"
+        self.vision.navigation.side_effect = lambda _: {
+            "page": self.page,
+            "total": self.total,
+            "answered": len(self.actual),
+        }
+        self.screen.question_strips.side_effect = lambda f: iter(self.items)
+        self.vision.questions.side_effect = lambda item: [item]
+        self.vision.visible_number.side_effect = lambda f, region: self.at
         self.screen.card_closed.return_value = False
-        self.app.select()
-        self.inputs.reset_mock()
+        self.screen.active.side_effect = lambda f, n: self.at
+        self.inputs.cell.side_effect = lambda n: setattr(self, "at", n)
+        self.vision.question.side_effect = lambda f, expected: dict(
+            self.items[self.at - 1], selected=self.actual.get(self.at)
+        )
+        self.inputs.key.side_effect = lambda key: (
+            self.actual.update({self.at: key}) if key in ("A", "B", "C", "D") else None
+        )
+        self.inputs.click.side_effect = self.click
 
-    def test_sync_and_replay(self):
-        self.vision.question.side_effect = [self.question, dict(self.question, selected='D')]
-        self.assertTrue(self.app.sync(1,'D')['synced'])
-        self.assertEqual(self.app.sync(1,'D')['total'],9)
-        self.inputs.key.assert_called_once_with('D')
-        self.assertEqual(self.store.load()['choice'],'D')
+    def click(self, target):
+        if target == "submit":
+            self.page = "confirm"
+        if target == "confirm":
+            self.page = "report"
 
-    def test_missed_jump(self):
-        self.screen.first_active.return_value = False
-        with self.assertRaisesRegex(ValueError,'跳转失败'):
-            self.app.sync(1,'C')
-        self.inputs.key.assert_not_called()
-        self.assertFalse(self.store.load()['synced'])
+    def answer(self):
+        self.app.select("test")
+        for i in range(1, self.total + 1):
+            self.app.save_answer("test", i, i, "B")
+        return self.app.prepare_submit(
+            "test", 8, {str(i): "B" for i in range(1, self.total + 1)}
+        )
 
-    def test_changed_paper(self):
-        self.vision.question.return_value = dict(self.question,stem=self.question['stem'][::-1])
-        with self.assertRaisesRegex(ValueError,'内容不符'):
-            self.app.sync(1,'A')
-        self.inputs.key.assert_not_called()
+    def test_full_round_and_report(self):
+        s = self.app.sync(self.answer())
+        self.assertEqual(s["synced_upto"], self.total)
+        self.assertEqual(list(self.actual.values()), ["B"] * self.total)
+        self.screen.cards.return_value = ["right"] * self.total
+        self.vision.report.return_value = {
+            "total": self.total,
+            "answered": self.total,
+            "correct": self.total,
+            "elapsed": "10分",
+        }
+        s = self.review.submit(s)
+        self.vision.analyse_view.return_value = {
+            "items": [
+                {
+                    "number": i,
+                    "correct": "B",
+                    "paragraphs": [
+                        "本题考查测试",
+                        "A项错误",
+                        "B项正确",
+                        "C项错误",
+                        "D项错误",
+                        "故正确答案为B。",
+                    ],
+                }
+                for i in range(1, self.total + 1)
+            ]
+        }
+        s = self.review.analyse(s)
+        self.assertTrue(s["analysis_done"])
+        self.assertEqual(s["analyses"]["6"]["per_option"]["B"], "B项正确")
+        self.assertEqual(s, self.store.load())
 
-    def test_resume_after_key_before_checkpoint(self):
-        self.store.save(dict(self.store.load(),state='SYNCING',seq=3,choice='B',synced=False))
-        self.vision.question.return_value = dict(self.question,selected='B')
-        self.assertTrue(self.app.sync(3,'B')['synced'])
-        self.inputs.key.assert_not_called()
+    def test_resume_after_key(self):
+        self.actual[1] = "B"
+        self.app.sync(self.answer())
+        self.assertEqual(
+            sum(c.args == ("B",) for c in self.inputs.key.call_args_list), 5
+        )
 
-    def test_fingerprint(self):
-        self.assertEqual(fingerprint('《政 治》。（理）论'), '政治理论')
+    def test_wrong_highlight_aborts(self):
+        s = self.answer()
+        self.screen.active.side_effect = lambda f, n: None
+        self.vision.visible_number.side_effect = lambda f, region: None
+        with self.assertRaisesRegex(ValueError, "跳转失败"):
+            self.app.sync(s)
+        self.assertFalse(self.actual)
+
+    def test_mismatch_aborts(self):
+        s = self.answer()
+        self.items[0]["stem"] = (
+            "这是完全不同的题干内容用来验证跨练习时禁止同步到错误的题目"
+        )
+        with self.assertRaisesRegex(ValueError, "内容不符"):
+            self.app.sync(s)
+        self.assertFalse(self.actual)
+
+    def test_incomplete_capture(self):
+        self.total += 1
+        with self.assertRaisesRegex(ValueError, "识别异常"):
+            self.app.select("test")
+        self.assertEqual(self.store.load()["state"], "SELECTING")
+
+    def test_stale_answer_and_incomplete_submission(self):
+        self.app.select("test")
+        self.app.save_answer("test", 2, 1, "A")
+        self.assertEqual(self.app.save_answer("test", 1, 1, "B")["answers"], {"1": "A"})
+        with self.assertRaisesRegex(ValueError, "未齐"):
+            self.app.prepare_submit("test", 3, {"1": "A"})
+        with self.assertRaises(ValueError):
+            parse_submission("1A,1B")
+        self.assertFalse(self.actual)

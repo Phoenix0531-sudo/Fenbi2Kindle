@@ -1,12 +1,682 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=1072,user-scalable=no"><title>政治理论专项练习</title><style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fff;color:#000}header,footer,main{position:absolute;left:24px;right:24px}header{top:0;height:64px;font-size:34px;border-bottom:2px solid;line-height:62px}main{top:64px;bottom:100px;padding-top:12px}footer{bottom:0;height:100px;border-top:2px solid;padding:8px 0;font-size:29px}button{background:white;color:black;border:2px solid;font:inherit;padding:10px;min-height:74px}button:disabled{border-style:dashed}button.chosen{color:white;background:black;border:4px solid black}#stem{white-space:pre-wrap;line-height:1.55}#opts{margin-top:12px}#opts button{vertical-align:top;line-height:1.35;margin:0 0 8px;text-align:left;overflow-wrap:break-word}#menu button{display:block;width:100%;font-size:40px;margin-bottom:12px}#shot{max-width:100%;max-height:70%}#retry{float:right}#msg{font-size:36px}</style>
-<header id="bar">专项练习</header><main id="main"><div id="menu"></div><div id="msg"></div><img id="shot" hidden alt="粉笔原始截图"><div id="stem"></div><div id="opts"></div></main><footer><span id="status"></span><button id="retry" hidden>重试</button></footer><script>
-(function(){'use strict';var s, busy=false, retry, last=0, pending;function el(id){return document.getElementById(id);}function text(id,v){el(id).textContent=v;}function stash(v){pending=v;try{if(v){localStorage.setItem('m1',JSON.stringify(v));}else{localStorage.removeItem('m1');}}catch(e){}}
-try{pending=JSON.parse(localStorage.getItem('m1'));}catch(e){}
-function req(path,done,again){var x=new XMLHttpRequest();busy=true;el('retry').hidden=true;el('shot').hidden=true;x.open('GET',path,true);x.setRequestHeader('X-Fenbi-Request','1');function fail(message,img){busy=false;text('status',message);el('retry').hidden=false;retry=again;if(img){el('shot').src='/screenshot';el('shot').hidden=false;}}x.onload=function(){var v;try{v=JSON.parse(x.responseText);}catch(e){fail('服务不可用');return;}if(x.status!==200){fail(v.error||'服务不可用',v.image);return;}busy=false;done(v);};x.onerror=function(){fail('连接断开，点重试');};x.send(null);}
-el('retry').onclick=function(){if(!busy&&retry){retry();}};
-function select(){text('status','正在读取粉笔第一题…');req('/select?module='+encodeURIComponent('政治理论'),show,select);}
-function menu(){req('/modules',function(items){var i,b;text('menu','');for(i=0;i<items.length;i++){b=document.createElement('button');b.textContent=items[i];b.disabled=i!==0;b.onclick=select;el('menu').appendChild(b);}},menu);}
-function sync(){var p=pending;if(!p){return;}text('status','正在核对并同步第 1 题…');req('/answer?q=1&seq='+p.seq+'&c='+p.choice,function(v){stash(null);show(v);},sync);}
-function show(v){s=v;if(!s.options){menu();return;}text('menu','');text('bar','政治理论　1 / '+s.total);text('stem',s.stem);text('opts','');var letters='ABCD',max=0,i,b, sizes=[44,41,38,35,32,29,26],choice=pending?pending.choice:s.choice;for(i=0;i<4;i++){max=Math.max(max,s.options[letters.charAt(i)].length);}for(i=0;i<4;i++){b=document.createElement('button');b.value=letters.charAt(i);b.className=b.value===choice?'chosen':'';b.textContent=b.value+'　'+s.options[b.value];b.style.width=max<=4?'24.5%':max<=15?'49.5%':'100%';b.style.minHeight=max<=15?'120px':'105px';b.onclick=function(){if(busy||Date.now()-last<300){return;}last=Date.now();stash({seq:s.seq+1,choice:this.value});show(s);sync();};el('opts').appendChild(b);}for(i=0;i<sizes.length;i++){el('main').style.fontSize=sizes[i]+'px';if(el('opts').getBoundingClientRect().bottom<=el('main').getBoundingClientRect().bottom){break;}}text('status',s.synced?'第 1 题已同步到粉笔 · '+s.choice:'点选答案，同步第 1 题');}
-function load(){req('/paper',function(v){show(v);if(pending&&v.options){if(pending.seq<v.seq||(pending.seq===v.seq&&v.synced)){stash(null);show(v);}else{sync();}}},load);}load();}());</script></html>
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=1072,user-scalable=no" /><title>
+    粉笔专项练习</title
+  ><style>
+    * {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #fff;
+      color: #000;
+    }
+    header,
+    footer,
+    main {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+    }
+    header {
+      top: 0;
+      height: 64px;
+      font-size: 34px;
+      border-bottom: 2px solid;
+      line-height: 62px;
+    }
+    main {
+      top: 64px;
+      bottom: 100px;
+      padding-top: 12px;
+    }
+    footer {
+      bottom: 0;
+      height: 100px;
+      border-top: 2px solid;
+      padding-top: 8px;
+      font-size: 28px;
+    }
+    button {
+      background: #fff;
+      color: #000;
+      border: 2px solid;
+      font: inherit;
+      padding: 8px;
+      min-height: 76px;
+      margin-right: 6px;
+    }
+    button:disabled {
+      border-style: dashed;
+      color: #444;
+    }
+    button.chosen {
+      color: #fff;
+      background: #000;
+      border: 4px solid #000;
+    }
+    #stem {
+      white-space: pre-wrap;
+      line-height: 1.55;
+      word-wrap: break-word;
+    }
+    #opts {
+      margin-top: 10px;
+    }
+    #opts button {
+      vertical-align: top;
+      line-height: 1.35;
+      margin-bottom: 8px;
+      text-align: left;
+      word-wrap: break-word;
+    }
+    #menu button {
+      display: block;
+      width: 100%;
+      font-size: 39px;
+      margin-bottom: 10px;
+    }
+    #shot {
+      max-width: 100%;
+      max-height: 72%;
+    }
+    #msg {
+      font-size: 38px;
+      white-space: pre-wrap;
+    }
+    #status {
+      display: block;
+      font-size: 23px;
+    }
+    #grid button {
+      width: 18%;
+      margin: 6px;
+    }
+    #report {
+      font-size: 40px;
+      margin-bottom: 28px;
+    }
+    #reading {
+      font-size: 39px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    #progress {
+      float: right;
+      font-size: 26px;
+    }
+    #legend {
+      white-space: nowrap;
+    }
+  </style>
+  <header><span id="title">专项练习</span><span id="progress"></span></header>
+  <main id="main">
+    <div id="menu"></div>
+    <div id="msg"></div>
+    <img id="shot" hidden alt="粉笔原始截图" />
+    <div id="stem"></div>
+    <div id="opts"></div>
+    <div id="report"></div>
+    <div id="grid"></div>
+    <div id="reading"></div>
+  </main>
+  <footer>
+    <div id="actions"></div>
+    <span id="status"></span>
+  </footer>
+  <script>
+    (function () {
+      "use strict";
+      var s = {},
+        q = 1,
+        busy = false,
+        last = 0,
+        pending = [],
+        analPage = 0,
+        fullReads = 0,
+        timer = null;
+      function el(id) {
+        return document.getElementById(id);
+      }
+      function text(id, v) {
+        el(id).textContent = v;
+      }
+      function button(id, label, fn, klass, disabled) {
+        var b = document.createElement("button");
+        b.textContent = label;
+        b.className = klass || "";
+        b.disabled = !!disabled;
+        b.onclick = fn;
+        el(id).appendChild(b);
+        return b;
+      }
+      function put(k, v) {
+        try {
+          localStorage.setItem(k, JSON.stringify(v));
+        } catch (e) {}
+      }
+      function get(k) {
+        try {
+          return JSON.parse(localStorage.getItem(k));
+        } catch (e) {
+          return null;
+        }
+      }
+      function clear() {
+        var ids = [
+            "menu",
+            "msg",
+            "stem",
+            "opts",
+            "report",
+            "grid",
+            "reading",
+            "actions",
+            "status",
+            "progress"
+          ],
+          i;
+        for (i = 0; i < ids.length; i++) {
+          text(ids[i], "");
+        }
+        el("shot").hidden = true;
+      }
+      function request(path, done, again) {
+        var x = new XMLHttpRequest();
+        busy = true;
+        x.open("GET", path, true);
+        x.timeout = 12000;
+        x.setRequestHeader("X-Fenbi-Request", "1");
+        function fail(message) {
+          busy = false;
+          text("status", message);
+          if (!el("retry")) {
+            button("actions", "重试", function () {
+              if (!busy) {
+                this.parentNode.removeChild(this);
+                (again || load)();
+              }
+            }).id = "retry";
+          }
+        }
+        x.onload = function () {
+          var v;
+          busy = false;
+          try {
+            v = JSON.parse(x.responseText);
+          } catch (e) {
+            fail("服务不可用");
+            return;
+          }
+          if (x.status !== 200) {
+            fail(v.error || "服务不可用");
+            return;
+          }
+          done(v);
+        };
+        x.onerror = x.ontimeout = function () {
+          fail("连接断开，点重试");
+        };
+        x.send(null);
+      }
+      function merge(v) {
+        var k;
+        for (k in v) {
+          if (v.hasOwnProperty(k)) {
+            s[k] = v[k];
+          }
+        }
+      }
+      function later(fn, ms) {
+        clearTimeout(timer);
+        timer = setTimeout(fn, ms);
+      }
+      function getPaper(done) {
+        request(
+          "/paper",
+          function (v) {
+            if (s.id && v.id !== s.id) {
+              s = {};
+            }
+            merge(v);
+            done();
+          },
+          load
+        );
+      }
+      function load() {
+        getPaper(function () {
+          var saved;
+          if (s.id) {
+            pending = get("answers:" + s.id) || [];
+            saved = get("q:" + s.id);
+            q = Math.max(1, Math.min(s.total || 1, saved || 1));
+          }
+          render();
+          if (s.state === "ANSWERING" && pending.length) {
+            flush(null);
+          }
+        });
+      }
+      function watch() {
+        if (!busy) {
+          getPaper(render);
+        } else {
+          later(watch, 900);
+        }
+      }
+      function start(newRound) {
+        if (busy) {
+          return;
+        }
+        var path = "/select?module=" + encodeURIComponent("政治理论");
+        if (newRound) {
+          path += "&new=1&id=" + encodeURIComponent(s.id);
+        }
+        request(
+          path,
+          function () {
+            if (newRound) {
+              s = {};
+              q = 1;
+              pending = [];
+            }
+            clear();
+            text("msg", "正在读取粉笔专项练习…");
+            later(watch, 1200);
+          },
+          function () {
+            start(newRound);
+          }
+        );
+      }
+      function menu() {
+        request(
+          "/modules",
+          function (items) {
+            var i;
+            for (i = 0; i < items.length; i++) {
+              button(
+                "menu",
+                items[i],
+                function () {
+                  start(false);
+                },
+                "",
+                i !== 0
+              );
+            }
+          },
+          load
+        );
+      }
+      function refreshShell() {
+        var old = el("main"),
+          copy = old.cloneNode(false);
+        while (old.firstChild) {
+          copy.appendChild(old.firstChild);
+        }
+        old.parentNode.replaceChild(copy, old);
+      }
+      function move(n) {
+        clearTimeout(timer);
+        q = Math.max(1, Math.min(s.total, n));
+        put("q:" + s.id, q);
+        fullReads++;
+        if (fullReads % 5 === 0) {
+          refreshShell();
+        }
+        drawQuestion();
+      }
+      function drawQuestion() {
+        clear();
+        var item = s.questions[q - 1],
+          ls = "ABCD",
+          max = 0,
+          i,
+          b,
+          sizes = [44, 41, 38, 35, 32, 29, 26],
+          choice = chosen(q),
+          count = answered();
+        text("title", "政治理论　" + q + " / " + s.total);
+        text("progress", "已答 " + count + " / " + s.total);
+        text("stem", item.stem);
+        for (i = 0; i < 4; i++) {
+          max = Math.max(max, item.options[ls.charAt(i)].length);
+        }
+        for (i = 0; i < 4; i++) {
+          b = button(
+            "opts",
+            ls.charAt(i) + "　" + item.options[ls.charAt(i)],
+            function () {
+              choose(this.value);
+            },
+            ls.charAt(i) === choice ? "chosen" : ""
+          );
+          b.value = ls.charAt(i);
+          b.style.width = max <= 4 ? "24.2%" : max <= 15 ? "48.9%" : "100%";
+          b.style.minHeight = max <= 15 ? "116px" : "105px";
+        }
+        for (i = 0; i < sizes.length; i++) {
+          el("main").style.fontSize = sizes[i] + "px";
+          if (
+            el("opts").getBoundingClientRect().bottom <= el("main").getBoundingClientRect().bottom
+          ) {
+            break;
+          }
+        }
+        button(
+          "actions",
+          "◀ 上一题",
+          function () {
+            move(q - 1);
+          },
+          "",
+          q === 1
+        );
+        button(
+          "actions",
+          "下一题 ▶",
+          function () {
+            move(q + 1);
+          },
+          "",
+          q === s.total
+        );
+        button(
+          "actions",
+          "提交 " + count + "/" + s.total,
+          submit,
+          count === s.total ? "chosen" : "",
+          count !== s.total
+        );
+      }
+      function chosen(n) {
+        var i;
+        for (i = pending.length - 1; i >= 0; i--) {
+          if (pending[i].q === n) {
+            return pending[i].c;
+          }
+        }
+        return (s.answers || {})[n];
+      }
+      function answered() {
+        var i,
+          n = 0;
+        for (i = 1; i <= s.total; i++) {
+          if (chosen(i)) {
+            n++;
+          }
+        }
+        return n;
+      }
+      function choose(c) {
+        if (Date.now() - last < 300) {
+          return;
+        }
+        last = Date.now();
+        var seq = pending.length ? pending[pending.length - 1].seq + 1 : s.seq + 1,
+          n = q;
+        pending.push({ q: q, c: c, seq: seq });
+        put("answers:" + s.id, pending);
+        drawQuestion();
+        if (q < s.total) {
+          later(function () {
+            if (q === n && s.state === "ANSWERING") {
+              move(n + 1);
+            }
+          }, 800);
+        }
+        flush();
+      }
+      function flush(done) {
+        if (busy) {
+          if (done) {
+            later(function () {
+              flush(done);
+            }, 250);
+          }
+          return;
+        }
+        if (!pending.length) {
+          if (done) {
+            done();
+          }
+          return;
+        }
+        var p = pending[0];
+        if (p.seq <= s.seq) {
+          pending.shift();
+          put("answers:" + s.id, pending);
+          flush(done);
+          return;
+        }
+        request(
+          "/answer?id=" + encodeURIComponent(s.id) + "&q=" + p.q + "&c=" + p.c + "&seq=" + p.seq,
+          function (v) {
+            merge(v);
+            pending.shift();
+            put("answers:" + s.id, pending);
+            flush(done);
+          },
+          function () {
+            flush(done);
+          }
+        );
+      }
+      function submit() {
+        if (s.state === "ANSWERING" && answered() !== s.total) {
+          return;
+        }
+        clearTimeout(timer);
+        text("actions", "");
+        text("status", "正在提交…");
+        flush(function () {
+          var a = [],
+            i;
+          for (i = 1; i <= s.total; i++) {
+            a.push(i + chosen(i));
+          }
+          request(
+            "/submit?id=" + encodeURIComponent(s.id) + "&seq=" + (s.seq + 1) + "&a=" + a.join(","),
+            function (v) {
+              merge(v);
+              render();
+            },
+            submit
+          );
+        });
+      }
+      function results() {
+        var r = s.result,
+          i;
+        clear();
+        text("title", "政治理论　练习结果");
+        text(
+          "report",
+          r.answered +
+            "/" +
+            r.total +
+            " 已作答 · " +
+            r.correct +
+            "/" +
+            r.total +
+            " 正确 · " +
+            Math.round((100 * r.correct) / r.total) +
+            "% · " +
+            r.elapsed
+        );
+        for (i = 1; i <= r.total; i++) {
+          (function (n) {
+            button("grid", n + " " + (r.distribution[n - 1] === "right" ? "✓" : "✗"), function () {
+              analPage = 0;
+              read(n);
+            });
+          })(i);
+        }
+        if (s.running) {
+          text("status", "解析正在读取 · " + s.analysis_ready.length + "/" + r.total);
+          later(watch, 3000);
+        } else if (!s.analysis_done) {
+          text("status", s.error || "解析读取已暂停");
+          button("actions", "继续读取解析", submit);
+        }
+        if (s.analysis_ready.length) {
+          button("actions", "查看解析", function () {
+            analPage = 0;
+            read(s.analysis_ready[0]);
+          });
+        }
+        if (!s.running) {
+          button("actions", "新一轮", function () {
+            start(true);
+          });
+        }
+      }
+      function read(n) {
+        clearTimeout(timer);
+        request(
+          "/analysis?id=" + encodeURIComponent(s.id) + "&q=" + n,
+          function (a) {
+            clear();
+            text("title", "第 " + n + " 题　文字解析");
+            button("actions", "返回列表", results);
+            if (!a || !a.complete) {
+              text("msg", "本题解析正在读取，稍后重试");
+              button("actions", "重试", function () {
+                read(n);
+              });
+              return;
+            }
+            var meta = "你的答案 " + s.answers[n] + "　正确答案 " + a.correct,
+              list = a.paragraphs,
+              pages = [],
+              chunk = "",
+              i,
+              piece;
+            if (a.accuracy) {
+              meta += "　正确率 " + a.accuracy;
+            }
+            if (a.elapsed) {
+              meta += "　用时 " + a.elapsed;
+            }
+            text("report", meta);
+            for (i = 0; i < list.length; i++) {
+              piece = list[i];
+              while (piece.length) {
+                var part = piece.slice(0, 180),
+                  next = chunk ? chunk + "\n\n" + part : part;
+                text("reading", next);
+                if (
+                  chunk &&
+                  el("reading").getBoundingClientRect().bottom >
+                    el("main").getBoundingClientRect().bottom
+                ) {
+                  pages.push(chunk);
+                  chunk = part;
+                } else {
+                  chunk = next;
+                }
+                piece = piece.slice(part.length);
+              }
+            }
+            if (chunk) {
+              pages.push(chunk);
+            }
+            text("reading", pages[analPage] || "");
+            text("progress", analPage + 1 + " / " + pages.length);
+            button(
+              "actions",
+              "◀",
+              function () {
+                if (analPage > 0) {
+                  analPage--;
+                  read(n);
+                } else {
+                  analPage = 0;
+                  read(n - 1);
+                }
+              },
+              "",
+              !analPage && n === 1
+            );
+            button(
+              "actions",
+              "▶",
+              function () {
+                if (analPage + 1 < pages.length) {
+                  analPage++;
+                  read(n);
+                } else {
+                  analPage = 0;
+                  read(n + 1);
+                }
+              },
+              "",
+              analPage + 1 >= pages.length && n === s.total
+            );
+          },
+          function () {
+            read(n);
+          }
+        );
+      }
+      function render() {
+        if (s.result) {
+          results();
+          return;
+        }
+        if (s.state === "ANSWERING" && s.questions && s.questions.length) {
+          drawQuestion();
+          return;
+        }
+        clear();
+        text("title", "政治理论");
+        if (s.error) {
+          text("msg", s.error);
+          if (s.error.indexOf("直接看图") >= 0) {
+            el("shot").src = "/screenshot?t=" + Date.now();
+            el("shot").hidden = false;
+          }
+          button(
+            "actions",
+            "重试",
+            s.state === "SYNCING"
+              ? submit
+              : function () {
+                  start(false);
+                }
+          );
+          return;
+        }
+        if (s.state === "SYNCING") {
+          text("msg", "正在同步到粉笔　" + s.synced_upto + " / " + s.total);
+          if (!s.running) {
+            button("actions", "继续同步", submit);
+          } else {
+            later(watch, 2200);
+          }
+          return;
+        }
+        if (s.running) {
+          text("msg", "正在读取粉笔试卷…");
+          later(watch, 2000);
+          return;
+        }
+        if (s.state === "SELECTING" || s.state === "PRACTICE_READY") {
+          button("actions", "继续读取", function () {
+            start(false);
+          });
+          return;
+        }
+        menu();
+      }
+      load();
+    })();
+  </script>
+</html>
