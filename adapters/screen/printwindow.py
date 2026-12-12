@@ -194,6 +194,27 @@ class Window:
                 break
         return frame.crop((left, top, right, bottom))
 
+    def option_point(self, frame, choice):
+        from itertools import groupby
+
+        left, right = self.layout["option_edges"]
+        top = self.heading_region(frame)[1]
+        height = self.question_region(frame).height
+        colors = {(233, 238, 247), (71, 117, 254)}
+        rows = [
+            y
+            for y in range(top + self.layout["heading_height"], top + height)
+            if frame.getpixel((left, y)) in colors
+            and frame.getpixel((right, y)) in colors
+        ]
+        centers = []
+        for _, run in groupby(enumerate(rows), lambda pair: pair[1] - pair[0]):
+            band = [y for _, y in run]
+            centers.append(band[len(band) // 2])
+        if len(centers) != 4:
+            raise ValueError("未定位到四个选项圆标，已停止同步")
+        return ((left + right) // 2, centers["ABCD".index(choice)])
+
     def focus_point(self, frame):
         x, _ = self.layout["focus"]
         _, top, _, _ = self.heading_region(frame)

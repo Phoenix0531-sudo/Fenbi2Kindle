@@ -24,3 +24,4 @@ heading = [133,119,370,275]
 heading_scan = [140,119,370,910]
 heading_offset = 18
 heading_height = 58
+option_edges = [150,181]

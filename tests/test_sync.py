@@ -42,12 +42,12 @@ class FullRound(unittest.TestCase):
         self.vision.verify_question.side_effect = lambda f, check: check(
             dict(self.items[self.at - 1], selected=self.actual.get(self.at))
         )
-        self.inputs.key.side_effect = lambda key: (
-            self.actual.update({self.at: key}) if key in ("A", "B", "C", "D") else None
-        )
+        self.screen.option_point.side_effect = lambda frame, choice: choice
         self.inputs.click.side_effect = self.click
 
     def click(self, target):
+        if target in ("A", "B", "C", "D"):
+            self.actual[self.at] = target
         if target == "submit":
             self.page = "confirm"
         if target == "confirm":
@@ -95,33 +95,33 @@ class FullRound(unittest.TestCase):
         self.assertEqual(s["analyses"]["6"]["per_option"]["B"], "B项正确")
         self.assertEqual(s, self.store.load())
 
-    def test_resume_after_key(self):
+    def test_resume_after_click(self):
         self.actual[1] = "B"
         self.app.sync(self.answer())
         self.assertEqual(
-            sum(c.args == ("B",) for c in self.inputs.key.call_args_list), 5
+            sum(c.args == ("B",) for c in self.inputs.click.call_args_list), 5
         )
 
     def test_sync_resumes_after_process_restarts(self):
         s = self.answer()
-        deliver = self.inputs.key.side_effect
+        deliver = self.inputs.click.side_effect
 
         def stop_after_delivery(key):
             deliver(key)
             if self.at == 3 and key == "B":
-                raise OSError("interrupted after key delivery")
+                raise OSError("interrupted after click delivery")
 
-        self.inputs.key.side_effect = stop_after_delivery
+        self.inputs.click.side_effect = stop_after_delivery
         with self.assertRaisesRegex(OSError, "interrupted"):
             self.app.sync(s)
         self.assertEqual(self.store.load()["synced_upto"], 2)
         self.assertEqual(self.actual, {1: "B", 2: "B", 3: "B"})
-        self.inputs.key.side_effect = deliver
-        self.inputs.key.reset_mock()
+        self.inputs.click.side_effect = deliver
+        self.inputs.click.reset_mock()
         reopened = SQLite(self.store.path)
         app = Practice(self.screen, self.inputs, self.vision, reopened)
         self.assertEqual(app.sync(reopened.load())["synced_upto"], self.total)
-        self.assertEqual(self.inputs.key.call_count, 3)
+        self.assertEqual(self.inputs.click.call_count, 3)
         self.assertEqual(len(self.actual), self.total)
 
     def test_report_retry_does_not_confirm_again(self):

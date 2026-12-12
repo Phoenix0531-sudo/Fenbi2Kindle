@@ -70,8 +70,7 @@ def sync(self, s):
                 raise ValueError(
                     f"第 {n} 题未同步：Kindle 选择 {choice}，粉笔仍显示 {actual or '未选'}；答案已保存"
                 )
-            self.inputs.click(self.screen.focus_point(frame))
-            self.inputs.key(choice)
+            self.inputs.click(self.screen.option_point(frame, choice))
             self.inputs.wait(0.6)
     nav = self.vision.navigation(self.screen.capture())
     if nav.get("answered") != total:
