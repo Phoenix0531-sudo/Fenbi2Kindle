@@ -194,7 +194,7 @@ class Window:
                 break
         return frame.crop((left, top, right, bottom))
 
-    def option_point(self, frame, choice):
+    def option_centers(self, frame):
         from itertools import groupby
 
         left, right = self.layout["option_edges"]
@@ -213,7 +213,31 @@ class Window:
             centers.append(band[len(band) // 2])
         if len(centers) != 4:
             raise ValueError("未定位到四个选项圆标，已停止同步")
-        return ((left + right) // 2, centers["ABCD".index(choice)])
+        return centers
+
+    def option_point(self, frame, choice):
+        left, right = self.layout["option_edges"]
+        return ((left + right) // 2, self.option_centers(frame)["ABCD".index(choice)])
+
+    def confirmed_click(self, before, after, choice):
+        try:
+            centers = self.option_centers(before)
+            if centers != self.option_centers(after):
+                return False
+        except ValueError:
+            return False
+        left, top, right, _ = self.layout["question_view"]
+        top = self.heading_region(before)[1]
+        edge, end = self.layout["option_edges"]
+        stem = (left, top, right, centers[0] - (end - edge) // 2 - 1)
+        if stem[3] <= top or before.crop(stem).tobytes() != after.crop(stem).tobytes():
+            return False
+        selected = [
+            letter
+            for letter, y in zip("ABCD", centers)
+            if after.getpixel((edge, y)) == after.getpixel((end, y)) == (71, 117, 254)
+        ]
+        return selected == [choice]
 
     def report_analyses(self, questions):
         from adapters.screen.report_accessibility import read_report

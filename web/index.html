@@ -170,6 +170,7 @@
         }
       }
       function clear() {
+        el("main").onclick = null;
         var ids = [
             "menu",
             "msg",
@@ -603,38 +604,30 @@
             if (chunk) {
               pages.push(chunk);
             }
-            text("reading", pages[analPage] || "");
-            text("progress", analPage + 1 + " / " + pages.length);
-            button(
-              "actions",
-              "◀",
-              function () {
-                if (analPage > 0) {
-                  analPage--;
-                  read(n);
-                } else {
-                  analPage = 0;
-                  read(n - 1);
-                }
-              },
-              "",
-              !analPage && n === 1
-            );
-            button(
-              "actions",
-              "▶",
-              function () {
-                if (analPage + 1 < pages.length) {
-                  analPage++;
-                  read(n);
-                } else {
-                  analPage = 0;
-                  read(n + 1);
-                }
-              },
-              "",
-              analPage + 1 >= pages.length && n === s.total
-            );
+            var back, forward, lastTurn = 0;
+            if (analPage < 0) { analPage = pages.length - 1; }
+            function paint() {
+              text("reading", pages[analPage] || "");
+              text("progress", analPage + 1 + " / " + pages.length);
+              back.disabled = n === 1 && analPage === 0;
+              forward.disabled = n === s.total && analPage + 1 === pages.length;
+            }
+            function turn(step) {
+              if (busy || Date.now() - lastTurn < 300 || (step < 0 ? back : forward).disabled) { return; }
+              lastTurn = Date.now();
+              analPage += step;
+              if (analPage < 0 || analPage >= pages.length) {
+                analPage = step < 0 ? -1 : 0;
+                read(n + step);
+              } else { paint(); }
+            }
+            back = button("actions", "◀", function () { turn(-1); });
+            forward = button("actions", "▶", function () { turn(1); });
+            el("main").onclick = function (event) {
+              var rect = this.getBoundingClientRect();
+              turn(event.clientX < (rect.left + rect.right) / 2 ? -1 : 1);
+            };
+            paint();
           },
           function () {
             read(n);

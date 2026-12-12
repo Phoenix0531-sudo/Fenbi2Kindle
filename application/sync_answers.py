@@ -72,6 +72,10 @@ def sync(self, s):
                 )
             self.inputs.click(self.screen.option_point(frame, choice))
             self.inputs.wait(0.6)
+            if self.screen.confirmed_click(frame, self.screen.capture(), choice):
+                s = dict(s, synced_upto=n)
+                self.store.save(s)
+                break
     nav = self.vision.navigation(self.screen.capture())
     if nav.get("answered") != total:
         differences = [

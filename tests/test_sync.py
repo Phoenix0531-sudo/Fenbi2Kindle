@@ -43,6 +43,9 @@ class FullRound(unittest.TestCase):
         self.vision.verify_question.side_effect = lambda f, check: check(
             dict(self.items[self.at - 1], selected=self.actual.get(self.at))
         )
+        self.screen.confirmed_click.side_effect = lambda before, after, choice: (
+            self.actual.get(self.at) == choice
+        )
         self.screen.option_point.side_effect = lambda frame, choice: choice
         self.inputs.click.side_effect = self.click
 
