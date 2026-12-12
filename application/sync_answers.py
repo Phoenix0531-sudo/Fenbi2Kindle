@@ -61,12 +61,15 @@ def sync(self, s):
         choice = s["answers"][str(n)]
         for attempt in range(4):
             frame = self.goto(n, total)
-            if self.read_choice(frame, q) == choice:
+            actual = self.read_choice(frame, q)
+            if actual == choice:
                 s = dict(s, synced_upto=n)
                 self.store.save(s)
                 break
             if attempt == 3:
-                raise ValueError(f"第 {n} 题答案回读失败")
+                raise ValueError(
+                    f"第 {n} 题未同步：Kindle 选择 {choice}，粉笔仍显示 {actual or '未选'}；答案已保存"
+                )
             self.inputs.click(self.screen.focus_point(frame))
             self.inputs.key(choice)
             self.inputs.wait(0.6)

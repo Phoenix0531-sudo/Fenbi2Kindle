@@ -45,6 +45,8 @@ class Window:
             time.sleep(0.5)
             if self.rect(hwnd) != self.layout["rect"] or u.IsIconic(hwnd):
                 raise ValueError("窗口尺寸异常")
+        if foreground and not u.IsWindowEnabled(hwnd):
+            raise ValueError("粉笔有待处理的对话框，请关闭后重试")
         if foreground and u.GetForegroundWindow() != hwnd:
             other = u.GetWindowThreadProcessId(u.GetForegroundWindow(), None)
             thread = k.GetCurrentThreadId()
